@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GymTrack</title>
+  <meta name="theme-color" content="#0f1115" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <h1 id="header-title">GymTrack</h1>
+    <div class="header-actions">
+      <button id="btn-export" class="icon-btn" title="Exportar backup JSON" aria-label="Exportar">⬇️</button>
+      <button id="btn-theme" class="icon-btn" title="Cambiar tema" aria-label="Cambiar tema">☀️</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- VISTA: RUTINAS / ENTRENAR -->
+    <section id="view-workout" class="view active">
+      <div class="tabs" id="routine-tabs"></div>
+      <div id="exercises-list" class="card-list"></div>
+      <button id="btn-add-exercise" class="btn btn-secondary full-width">+ Agregar ejercicio</button>
+    </section>
+
+    <!-- VISTA: PROGRESO -->
+    <section id="view-progress" class="view">
+      <div class="form-group">
+        <label for="progress-select">Seleccioná un ejercicio</label>
+        <select id="progress-select" class="input"></select>
+      </div>
+      <div class="card chart-card">
+        <div class="chart-header">
+          <span class="muted">Peso máximo levantado (kg)</span>
+          <strong id="pr-badge" class="pr-badge">PR: —</strong>
+        </div>
+        <canvas id="progress-chart"></canvas>
+      </div>
+      <h3 class="section-subtitle">Historial reciente</h3>
+      <div id="history-list" class="card-list"></div>
+    </section>
+
+    <!-- VISTA: RUTINAS (CONFIG) -->
+    <section id="view-routines" class="view">
+      <div id="routines-manage-list" class="card-list"></div>
+      <button id="btn-add-routine" class="btn btn-primary full-width">+ Nueva rutina / día</button>
+      <div class="card backup-card">
+        <p class="muted small">Tus datos se guardan localmente en este dispositivo.</p>
+        <div class="row-gap">
+          <button id="btn-import-trigger" class="btn btn-secondary full-width">Importar JSON</button>
+          <input type="file" id="import-file" accept=".json" hidden />
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- NAVEGACIÓN INFERIOR -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-view="view-workout">
+      <span>🏋️</span>
+      <small>Entrenar</small>
+    </button>
+    <button class="nav-btn" data-view="view-progress">
+      <span>📈</span>
+      <small>Progreso</small>
+    </button>
+    <button class="nav-btn" data-view="view-routines">
+      <span>⚙️</span>
+      <small>Rutinas</small>
+    </button>
+  </nav>
+
+  <!-- MODAL: REGISTRAR SERIES -->
+  <div id="modal-log" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="log-exercise-name">Ejercicio</h2>
+        <button class="icon-btn close-modal" data-close="modal-log">✕</button>
+      </div>
+      <p id="log-last-record" class="muted small"></p>
+
+      <div id="sets-container" class="sets-list"></div>
+      <button id="btn-add-set" class="btn btn-secondary full-width">+ Agregar serie</button>
+
+      <div class="modal-footer">
+        <button id="btn-save-log" class="btn btn-primary full-width">Guardar sesión</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AGREGAR EJERCICIO -->
+  <div id="modal-exercise" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Nuevo ejercicio</h2>
+        <button class="icon-btn close-modal" data-close="modal-exercise">✕</button>
+      </div>
+      <div class="form-group">
+        <label for="new-ex-name">Nombre</label>
+        <input id="new-ex-name" class="input" type="text" placeholder="Ej: Curl martillo con mancuernas" />
+      </div>
+      <div class="form-group">
+        <label for="new-ex-routine">Rutina / Día</label>
+        <select id="new-ex-routine" class="input"></select>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-save-exercise" class="btn btn-primary full-width">Crear ejercicio</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AGREGAR RUTINA -->
+  <div id="modal-routine" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Nueva rutina</h2>
+        <button class="icon-btn close-modal" data-close="modal-routine">✕</button>
+      </div>
+      <div class="form-group">
+        <label for="new-routine-name">Nombre de la rutina / día</label>
+        <input id="new-routine-name" class="input" type="text" placeholder="Ej: Día C - Espalda y Bíceps" />
+      </div>
+      <div class="modal-footer">
+        <button id="btn-save-routine" class="btn btn-primary full-width">Crear rutina</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
