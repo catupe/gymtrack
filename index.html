@@ -91,11 +91,11 @@
     </div>
   </div>
 
-  <!-- MODAL: AGREGAR EJERCICIO -->
+  <!-- MODAL: AGREGAR / EDITAR EJERCICIO -->
   <div id="modal-exercise" class="modal hidden">
     <div class="modal-content">
       <div class="modal-header">
-        <h2>Nuevo ejercicio</h2>
+        <h2 id="modal-exercise-title">Nuevo ejercicio</h2>
         <button class="icon-btn close-modal" data-close="modal-exercise">✕</button>
       </div>
       <div class="form-group">
@@ -106,25 +106,34 @@
         <label for="new-ex-routine">Rutina / Día</label>
         <select id="new-ex-routine" class="input"></select>
       </div>
-      <div class="modal-footer">
+      <div class="modal-footer row-gap">
+        <button id="btn-delete-exercise" class="btn btn-danger-outline hidden" style="flex:0 0 auto;">Eliminar</button>
         <button id="btn-save-exercise" class="btn btn-primary full-width">Crear ejercicio</button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL: AGREGAR RUTINA -->
+  <!-- MODAL: AGREGAR / EDITAR RUTINA -->
   <div id="modal-routine" class="modal hidden">
     <div class="modal-content">
       <div class="modal-header">
-        <h2>Nueva rutina</h2>
+        <h2 id="modal-routine-title">Nueva rutina</h2>
         <button class="icon-btn close-modal" data-close="modal-routine">✕</button>
       </div>
       <div class="form-group">
         <label for="new-routine-name">Nombre de la rutina / día</label>
         <input id="new-routine-name" class="input" type="text" placeholder="Ej: Día C - Espalda y Bíceps" />
       </div>
-      <div class="modal-footer">
-        <button id="btn-save-routine" class="btn btn-primary full-width">Crear rutina</button>
+
+      <div id="routine-exercises-section" class="hidden">
+        <h3 class="section-subtitle" style="margin-top:16px;">Ejercicios de esta rutina</h3>
+        <div id="routine-exercises-list" class="mini-list"></div>
+        <button id="btn-add-ex-from-routine" class="btn btn-secondary full-width" style="margin-top:8px;">+ Agregar ejercicio a este día</button>
+      </div>
+
+      <div class="modal-footer row-gap">
+        <button id="btn-delete-routine" class="btn btn-danger-outline hidden" style="flex:0 0 auto;">Eliminar</button>
+        <button id="btn-save-routine" class="btn btn-primary full-width">Guardar rutina</button>
       </div>
     </div>
   </div>
