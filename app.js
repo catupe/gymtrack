@@ -39,6 +39,8 @@ const db = {
 let state = db.load();
 let activeRoutineId = state.routines[0]?.id || null;
 let currentLogExerciseId = null;
+let editingExerciseId = null;
+let editingRoutineId = null;
 let chartInstance = null;
 
 const uid = (prefix) => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -76,6 +78,7 @@ document.querySelectorAll(".nav-btn").forEach((btn) => {
     document.getElementById(viewId).classList.add("active");
     if (viewId === "view-progress") renderProgressView();
     if (viewId === "view-routines") renderRoutinesManage();
+    if (viewId === "view-workout") renderWorkoutView();
   });
 });
 
@@ -94,9 +97,14 @@ function getMaxWeight(log) {
   return Math.max(...log.sets.map((s) => Number(s.weight) || 0), 0);
 }
 
+// RENDER: Entrenar
 function renderWorkoutView() {
   const tabs = document.getElementById("routine-tabs");
   const list = document.getElementById("exercises-list");
+
+  if (!state.routines.some((r) => r.id === activeRoutineId)) {
+    activeRoutineId = state.routines[0]?.id || null;
+  }
 
   tabs.innerHTML = "";
   state.routines.forEach((r) => {
@@ -111,6 +119,11 @@ function renderWorkoutView() {
   });
 
   list.innerHTML = "";
+  if (!activeRoutineId) {
+    list.innerHTML = `<div class="card muted small">Creá una rutina en la pestaña "Rutinas" para comenzar.</div>`;
+    return;
+  }
+
   const exercises = state.exercises.filter((e) => e.routineId === activeRoutineId);
   if (exercises.length === 0) {
     list.innerHTML = `<div class="card muted small">No hay ejercicios en esta rutina todavía.</div>`;
@@ -131,13 +144,21 @@ function renderWorkoutView() {
         <h3>${ex.name}</h3>
         <span class="muted small">${subtitle}</span>
       </div>
-      <span class="muted">›</span>
+      <div class="card-actions">
+        <button class="icon-btn sm btn-edit-ex" title="Editar o mover ejercicio" aria-label="Editar">✏️</button>
+        <span class="muted">›</span>
+      </div>
     `;
+    card.querySelector(".btn-edit-ex").onclick = (e) => {
+      e.stopPropagation();
+      openExerciseModal(ex);
+    };
     card.onclick = () => openLogModal(ex);
     list.appendChild(card);
   });
 }
 
+// MODAL: Registrar series
 function openLogModal(ex) {
   currentLogExerciseId = ex.id;
   document.getElementById("log-exercise-name").textContent = ex.name;
@@ -213,47 +234,176 @@ document.getElementById("btn-save-log").addEventListener("click", () => {
   showToast("Sesión guardada");
 });
 
-document.getElementById("btn-add-exercise").addEventListener("click", () => {
+// MODAL: Agregar / Editar ejercicio
+function openExerciseModal(ex = null, defaultRoutineId = null) {
+  editingExerciseId = ex ? ex.id : null;
+  document.getElementById("modal-exercise-title").textContent = ex ? "Editar ejercicio" : "Nuevo ejercicio";
+  document.getElementById("btn-save-exercise").textContent = ex ? "Guardar cambios" : "Crear ejercicio";
+  document.getElementById("btn-delete-exercise").classList.toggle("hidden", !ex);
+
   const select = document.getElementById("new-ex-routine");
+  const selectedRoutine = ex ? ex.routineId : (defaultRoutineId || activeRoutineId);
   select.innerHTML = state.routines
-    .map((r) => `<option value="${r.id}" ${r.id === activeRoutineId ? "selected" : ""}>${r.name}</option>`)
+    .map((r) => `<option value="${r.id}" ${r.id === selectedRoutine ? "selected" : ""}>${r.name}</option>`)
     .join("");
-  document.getElementById("new-ex-name").value = "";
+  document.getElementById("new-ex-name").value = ex ? ex.name : "";
   document.getElementById("modal-exercise").classList.remove("hidden");
+}
+
+document.getElementById("btn-add-exercise").addEventListener("click", () => {
+  if (!state.routines.length) {
+    showToast("Primero creá una rutina");
+    return;
+  }
+  openExerciseModal(null, activeRoutineId);
 });
 
 document.getElementById("btn-save-exercise").addEventListener("click", () => {
   const name = document.getElementById("new-ex-name").value.trim();
   const routineId = document.getElementById("new-ex-routine").value;
-  if (!name) return;
+  if (!name) {
+    showToast("Ingresá un nombre");
+    return;
+  }
 
-  state.exercises.push({ id: uid("ex"), routineId, name });
+  if (editingExerciseId) {
+    const ex = state.exercises.find((e) => e.id === editingExerciseId);
+    if (ex) {
+      ex.name = name;
+      ex.routineId = routineId;
+    }
+    showToast("Ejercicio actualizado");
+  } else {
+    state.exercises.push({ id: uid("ex"), routineId, name });
+    showToast("Ejercicio agregado");
+  }
+
   db.save(state);
   activeRoutineId = routineId;
   document.getElementById("modal-exercise").classList.add("hidden");
   renderWorkoutView();
-  showToast("Ejercicio agregado");
+  if (editingRoutineId) renderRoutineExercisesInModal(editingRoutineId);
+  renderRoutinesManage();
 });
 
-document.getElementById("btn-add-routine").addEventListener("click", () => {
-  document.getElementById("new-routine-name").value = "";
-  document.getElementById("modal-routine").classList.remove("hidden");
+document.getElementById("btn-delete-exercise").addEventListener("click", () => {
+  if (!editingExerciseId) return;
+  const ex = state.exercises.find((e) => e.id === editingExerciseId);
+  if (!ex) return;
+  if (confirm(`¿Eliminar "${ex.name}"? También se ocultará de su rutina.`)) {
+    state.exercises = state.exercises.filter((e) => e.id !== editingExerciseId);
+    db.save(state);
+    document.getElementById("modal-exercise").classList.add("hidden");
+    renderWorkoutView();
+    if (editingRoutineId) renderRoutineExercisesInModal(editingRoutineId);
+    renderRoutinesManage();
+    showToast("Ejercicio eliminado");
+  }
 });
+
+// MODAL: Agregar / Editar rutina
+function openRoutineModal(routine = null) {
+  editingRoutineId = routine ? routine.id : null;
+  document.getElementById("modal-routine-title").textContent = routine ? "Editar rutina" : "Nueva rutina";
+  document.getElementById("btn-save-routine").textContent = routine ? "Guardar cambios" : "Crear rutina";
+  document.getElementById("btn-delete-routine").classList.toggle("hidden", !routine);
+  document.getElementById("routine-exercises-section").classList.toggle("hidden", !routine);
+  document.getElementById("new-routine-name").value = routine ? routine.name : "";
+
+  if (routine) {
+    renderRoutineExercisesInModal(routine.id);
+  }
+  document.getElementById("modal-routine").classList.remove("hidden");
+}
+
+function renderRoutineExercisesInModal(routineId) {
+  const list = document.getElementById("routine-exercises-list");
+  const exercises = state.exercises.filter((e) => e.routineId === routineId);
+  list.innerHTML = "";
+  if (!exercises.length) {
+    list.innerHTML = `<div class="muted small">Esta rutina aún no tiene ejercicios.</div>`;
+    return;
+  }
+  exercises.forEach((ex) => {
+    const row = document.createElement("div");
+    row.className = "mini-item";
+    row.innerHTML = `
+      <span>${ex.name}</span>
+      <div class="card-actions">
+        <button class="icon-btn sm btn-edit-mini" title="Editar">✏️</button>
+        <button class="btn-danger btn-remove-mini" title="Quitar">✕</button>
+      </div>
+    `;
+    row.querySelector(".btn-edit-mini").onclick = () => openExerciseModal(ex);
+    row.querySelector(".btn-remove-mini").onclick = () => {
+      if (confirm(`¿Eliminar "${ex.name}" de esta rutina?`)) {
+        state.exercises = state.exercises.filter((e) => e.id !== ex.id);
+        db.save(state);
+        renderRoutineExercisesInModal(routineId);
+        renderWorkoutView();
+        renderRoutinesManage();
+        showToast("Ejercicio eliminado");
+      }
+    };
+    list.appendChild(row);
+  });
+}
+
+document.getElementById("btn-add-ex-from-routine").addEventListener("click", () => {
+  if (editingRoutineId) {
+    openExerciseModal(null, editingRoutineId);
+  }
+});
+
+document.getElementById("btn-add-routine").addEventListener("click", () => openRoutineModal(null));
 
 document.getElementById("btn-save-routine").addEventListener("click", () => {
   const name = document.getElementById("new-routine-name").value.trim();
-  if (!name) return;
+  if (!name) {
+    showToast("Ingresá un nombre");
+    return;
+  }
 
-  const newR = { id: uid("r"), name };
-  state.routines.push(newR);
+  if (editingRoutineId) {
+    const r = state.routines.find((rt) => rt.id === editingRoutineId);
+    if (r) r.name = name;
+    showToast("Rutina actualizada");
+  } else {
+    const newR = { id: uid("r"), name };
+    state.routines.push(newR);
+    activeRoutineId = newR.id;
+    showToast("Rutina creada");
+  }
+
   db.save(state);
-  activeRoutineId = newR.id;
   document.getElementById("modal-routine").classList.add("hidden");
   renderRoutinesManage();
   renderWorkoutView();
-  showToast("Rutina creada");
 });
 
+document.getElementById("btn-delete-routine").addEventListener("click", () => {
+  if (!editingRoutineId) return;
+  const r = state.routines.find((rt) => rt.id === editingRoutineId);
+  if (!r) return;
+  const count = state.exercises.filter((e) => e.routineId === editingRoutineId).length;
+  const msg = count > 0
+    ? `¿Eliminar "${r.name}" y sus ${count} ejercicio(s)?`
+    : `¿Eliminar "${r.name}"?`;
+  if (confirm(msg)) {
+    state.exercises = state.exercises.filter((e) => e.routineId !== editingRoutineId);
+    state.routines = state.routines.filter((rt) => rt.id !== editingRoutineId);
+    if (activeRoutineId === editingRoutineId) {
+      activeRoutineId = state.routines[0]?.id || null;
+    }
+    db.save(state);
+    document.getElementById("modal-routine").classList.add("hidden");
+    renderRoutinesManage();
+    renderWorkoutView();
+    showToast("Rutina eliminada");
+  }
+});
+
+// RENDER: Progreso
 function renderProgressView() {
   const select = document.getElementById("progress-select");
   const prev = select.value;
@@ -335,25 +485,33 @@ function renderProgressChart() {
   });
 }
 
+// RENDER: Gestión de rutinas
 function renderRoutinesManage() {
   const container = document.getElementById("routines-manage-list");
   container.innerHTML = "";
+  if (!state.routines.length) {
+    container.innerHTML = `<div class="card muted small">No tenés rutinas creadas todavía.</div>`;
+    return;
+  }
   state.routines.forEach((r) => {
     const count = state.exercises.filter((e) => e.routineId === r.id).length;
     const card = document.createElement("div");
-    card.className = "card";
+    card.className = "card exercise-card";
     card.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <div>
-          <h3>${r.name}</h3>
-          <span class="muted small">${count} ejercicio${count === 1 ? "" : "s"}</span>
-        </div>
+      <div class="exercise-info">
+        <h3>${r.name}</h3>
+        <span class="muted small">${count} ejercicio${count === 1 ? "" : "s"}</span>
+      </div>
+      <div class="card-actions">
+        <button class="icon-btn sm" title="Editar rutina">✏️</button>
       </div>
     `;
+    card.onclick = () => openRoutineModal(r);
     container.appendChild(card);
   });
 }
 
+// Exportar / Importar backup JSON
 document.getElementById("btn-export").addEventListener("click", () => {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
